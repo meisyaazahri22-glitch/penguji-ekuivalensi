@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Penguji ekuivalensi</title>
+<style>
+:root{--bg:#f6faf5;--card:#fff;--fg:#1f2937;--mut:#5b6472;--line:#cbd5c5;--acc:#166534;--ok:#dcfce7;--no:#fee2e2}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111712;--card:#1b241d;--fg:#e5ece5;--mut:#a7b3a8;--line:#3b4a3e;--acc:#86efac;--ok:#14452a;--no:#5b1f1f}}
+:root[data-theme=dark]{--bg:#111712;--card:#1b241d;--fg:#e5ece5;--mut:#a7b3a8;--line:#3b4a3e;--acc:#86efac;--ok:#14452a;--no:#5b1f1f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,sans-serif;padding:16px}
+main{max-width:720px;margin:auto}h1{color:var(--acc);margin:.2em 0;font-size:1.7rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+label{display:block;font-weight:600;margin:8px 0 4px}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+button{background:var(--acc);color:var(--bg);font-weight:700;cursor:pointer;margin-top:12px}
+#vars{display:flex;gap:8px;flex-wrap:wrap}#vars div{flex:1;min-width:90px}
+#out{padding:12px;border-radius:8px;margin-top:12px}#out:empty{display:none}.ok{background:var(--ok)}.no{background:var(--no)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:6px;text-align:center}
+small{color:var(--mut)}
+</style>
+<main>
+<h1>Penguji Ekuivalensi</h1>
+<p>Tuliskan <b>dugaanmu</b>, pilih nilai variabel, lalu bandingkan nilai kedua bentuk.</p>
+<section>
+<label for="pre">Soal dari LKPD (atau tulis sendiri)</label>
+<select id="pre">
+<option value="">Tulis sendiri</option>
+<option value="(3x+5)+(2y+4)+(2x+3y)">Pertemuan 1: hasil panen</option>
+<option value="(4p-3q+2)+(5+2q-p)+(3p+6-q)">Pertemuan 1: stok kelas</option>
+<option value="4(2x+3y)">Pertemuan 2: pesanan kantin</option>
+<option value="2(3x+4)+5x-1">Pertemuan 2: tentukan urutanmu</option>
+</select>
+<label for="a">Bentuk awal</label><input id="a" autocomplete="off" placeholder="contoh: 2a + 3 + a">
+<label for="b">Bentuk menurut dugaanku</label><input id="b" autocomplete="off" placeholder="tulis bentukmu">
+<small>Gunakan huruf untuk variabel, serta +, −, × dan tanda kurung. Angka di depan kurung berarti dikalikan.</small>
+<div id="vars"></div>
+<button id="go">Hitung dan bandingkan</button>
+<div id="out" role="status"></div>
+</section>
+<section><b>Catatan percobaanku</b><div class="wrap"><table><thead><tr><th>Nilai</th><th>Bentuk awal</th><th>Dugaanku</th><th>Sama?</th></tr></thead><tbody id="log"></tbody></table></div></section>
+<p><small>Ingat: nilai yang sama pada satu atau beberapa percobaan <b>belum membuktikan</b> ekuivalen. Jelaskan juga sifat operasi yang kamu pakai.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function parse(src){
+  const s=src.replace(/\s+/g,'').replace(/−/g,'-').replace(/[×·]/g,'*').toLowerCase();
+  const t=s.match(/\d+(?:[.,]\d+)?|[a-z]|[-+*()]|./g)||[];let i=0;
+  const bad=()=>{throw 0};
+  function expr(){let l=term();while(t[i]==='+'||t[i]==='-'){const o=t[i++],r=term(),a=l;l=o==='+'?v=>a(v)+r(v):v=>a(v)-r(v)}return l}
+  function term(){let l=factor();while(i<t.length&&/^[\d a-z(*]/.test(t[i])){if(t[i]==='*')i++;else if(/^\d/.test(t[i]))bad();const r=factor(),a=l;l=v=>a(v)*r(v)}return l}
+  function factor(){const k=t[i++];if(k===undefined)bad();
+    if(k==='-'){const f=factor();return v=>-f(v)}
+    if(k==='+')return factor();
+    if(k==='('){const e=expr();if(t[i++]!==')')bad();return e}
+    if(/^\d/.test(k)){const n=Number(k.replace(',','.'));return()=>n}
+    if(/^[a-z]$/.test(k))return v=>v[k];bad()}
+  const f=expr();if(i<t.length)bad();return f}
+const names=()=>[...new Set((($('a').value+$('b').value).toLowerCase().match(/[a-z]/g))||[])].sort();
+function drawVars(){
+  const old={};document.querySelectorAll('#vars input').forEach(e=>old[e.dataset.n]=e.value);
+  $('vars').innerHTML=names().map(n=>`<div><label for="v_${n}">${n} =</label><input id="v_${n}" data-n="${n}" type="number" step="any" value=""></div>`).join('');
+  document.querySelectorAll('#vars input').forEach(e=>e.value=old[e.dataset.n]||'')}
+function reset(){$('log').innerHTML='';$('out').textContent='';$('out').className=''}
+$('pre').onchange=()=>{$('a').value=$('pre').value.replace(/-/g,'−');$('b').value='';reset();drawVars()};
+$('a').oninput=$('b').oninput=()=>{reset();drawVars()};
+$('go').onclick=()=>{
+  const o=$('out'),say=(m,c)=>{o.textContent=m;o.className=c||'no'};
+  let f,g;try{f=parse($('a').value);g=parse($('b').value)}catch(e){return say('Periksa penulisan kedua bentuk. Keduanya harus diisi, dan kurung harus berpasangan.')}
+  const v={},lab=[];
+  for(const e of document.querySelectorAll('#vars input')){if(e.value==='')return say('Isi semua nilai variabel dahulu.');v[e.dataset.n]=Number(e.value);lab.push(e.dataset.n+' = '+e.value)}
+  const x=+f(v).toFixed(8),y=+g(v).toFixed(8),same=x===y;
+  say(same?`Keduanya bernilai ${x}. Sama untuk nilai ini. Coba nilai lain yang berbeda.`:`Bentuk awal = ${x}, dugaanmu = ${y}. Berbeda, jadi kedua bentuk tidak ekuivalen. Telusuri langkahmu.`,same?'ok':'no');
+  const r=$('log').insertRow();[lab.join(', ')||'-',x,y,same?'Ya':'Tidak'].forEach(c=>r.insertCell().textContent=c)};
+drawVars();
+</script>
